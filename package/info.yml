@@ -1,0 +1,9 @@
+title: "Dexed UI"
+author: "dmtry3"
+license: "GPL-3.0-or-later"
+source_url: "https://github.com/dmtry3/dexed.zyngui.git"
+content: "zynthian-plugins/lv2-widgets/dexed.zyngui.lv2"
+description: |
+  Touch workstation widget for Dexed FM Synthesizer on Zynthian Tomita.
+
+  Built on Zynthian's `ZynthianTouchWidget` base class with full Zynthianic navigation (Short/Bold UP/DOWN, ALT+LEFT/RIGHT, Short SELECT + encoder 4), 6 sections covering all 6 DX7 operators, an `ECO` voice-cap toggle, and an automatic fallback screen for all remaining plugin parameters.

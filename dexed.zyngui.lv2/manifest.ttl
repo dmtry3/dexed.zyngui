@@ -1,0 +1,10 @@
+@prefix ui:     <http://lv2plug.in/ns/extensions/ui#> .
+@prefix zyngui: <http://zynthian.org/ns/lv2/zyngui#> .
+
+<https://github.com/dcoredump/dexed.lv2> ui:ui <http://zynthian.org/plugins/zyngui/user/dexed#dexed> .
+
+<http://zynthian.org/plugins/zyngui/user/dexed#dexed>
+	a zyngui:widget ;
+	ui:binary <zynthian_widget_dexed.py> ;
+	zyngui:apiVersion 1 ;
+	zyngui:help <zynthian_widget_dexed.html> .
