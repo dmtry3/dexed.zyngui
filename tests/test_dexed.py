@@ -106,9 +106,12 @@ class DexedWidgetTests(unittest.TestCase):
         self.assertTrue(w.cuia_arrow_down(["B"]))
         self.assertEqual(w._sections[w.active_section_idx].title, "Osc")
 
-        # Jump to More -> fallback screen renders remaining params
+        # Jump to More -> fallback screen renders only non-operator extra params (op1_enable stays in Osc!)
         w.select_section(len(w._sections) - 1)
         self.assertTrue(w.is_fallback_page)
+        extra_syms = {z.symbol for s in w._sections[-1].subpages for z in s.controls}
+        self.assertNotIn("op1_enable", extra_syms)
+        self.assertEqual(extra_syms, {"mono_mode", "portamento_mode", "portamento_time"})
         kinds = {hb[4] for hb in w.hitboxes}
         self.assertIn("toggle", kinds)
         self.assertIn("enum_set", kinds)

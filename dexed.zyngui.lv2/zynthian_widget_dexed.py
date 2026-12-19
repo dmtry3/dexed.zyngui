@@ -229,20 +229,34 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             ),
         ]
 
-        osc_subs = [
-            TouchSubpage(
-                title=f"Osc: OP{oi}",
-                label=f"OP{oi}",
-                controls=self._resolve_items([
-                    (f"op{oi}_operator_output_level", f"OP{oi} Level"),
-                    (f"op{oi}_osc_freq_coarse", f"OP{oi} Coarse"),
-                    (f"op{oi}_osc_freq_fine", f"OP{oi} Fine"),
-                    (f"op{oi}_osc_detune", f"OP{oi} Detune"),
-                ]),
-                meta={"section": "Osc", "op": oi - 1},
+        osc_subs = []
+        for oi in range(1, 7):
+            osc_subs.append(
+                TouchSubpage(
+                    title=f"Osc: OP{oi} Tune",
+                    label=f"OP{oi} Tune",
+                    controls=self._resolve_items([
+                        (f"op{oi}_operator_output_level", f"OP{oi} Level"),
+                        (f"op{oi}_osc_freq_coarse", f"OP{oi} Coarse"),
+                        (f"op{oi}_osc_freq_fine", f"OP{oi} Fine"),
+                        (f"op{oi}_osc_detune", f"OP{oi} Detune"),
+                    ]),
+                    meta={"section": "Osc", "op": oi - 1, "bank": 0},
+                )
             )
-            for oi in range(1, 7)
-        ]
+            osc_subs.append(
+                TouchSubpage(
+                    title=f"Osc: OP{oi} Mode",
+                    label=f"OP{oi} Mode",
+                    controls=self._resolve_items([
+                        (f"op{oi}_enable", f"OP{oi} Enable"),
+                        (f"op{oi}_osc_mode", f"OP{oi} Mode"),
+                        (f"op{oi}_key_vel_sensitivity", f"OP{oi} VelSns"),
+                        (f"op{oi}_amp_mod_sensitivity", f"OP{oi} AmpMod"),
+                    ]),
+                    meta={"section": "Osc", "op": oi - 1, "bank": 1},
+                )
+            )
 
         env_subs = []
         for oi in range(1, 7):
@@ -273,20 +287,34 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 )
             )
 
-        scale_subs = [
-            TouchSubpage(
-                title=f"Scale: OP{oi}",
-                label=f"OP{oi}",
-                controls=self._resolve_items([
-                    (f"op{oi}_kbd_lev_scl_brk_pt", f"OP{oi} BreakPt"),
-                    (f"op{oi}_kbd_lev_scl_lft_depth", f"OP{oi} L Depth"),
-                    (f"op{oi}_kbd_lev_scl_rht_depth", f"OP{oi} R Depth"),
-                    (f"op{oi}_kbd_rate_scaling", f"OP{oi} RateScl"),
-                ]),
-                meta={"section": "Scale", "op": oi - 1},
+        scale_subs = []
+        for oi in range(1, 7):
+            scale_subs.append(
+                TouchSubpage(
+                    title=f"Scale: OP{oi} Depth",
+                    label=f"OP{oi} Depth",
+                    controls=self._resolve_items([
+                        (f"op{oi}_kbd_lev_scl_brk_pt", f"OP{oi} BreakPt"),
+                        (f"op{oi}_kbd_lev_scl_lft_depth", f"OP{oi} L Depth"),
+                        (f"op{oi}_kbd_lev_scl_rht_depth", f"OP{oi} R Depth"),
+                        (f"op{oi}_kbd_rate_scaling", f"OP{oi} RateScl"),
+                    ]),
+                    meta={"section": "Scale", "op": oi - 1, "bank": 0},
+                )
             )
-            for oi in range(1, 7)
-        ]
+            scale_subs.append(
+                TouchSubpage(
+                    title=f"Scale: OP{oi} Curve",
+                    label=f"OP{oi} Curve",
+                    controls=self._resolve_items([
+                        (f"op{oi}_kbd_lev_scl_lft_curve", f"OP{oi} L Curve"),
+                        (f"op{oi}_kbd_lev_scl_rht_curve", f"OP{oi} R Curve"),
+                        ("oscillator_sync", "Key Sync"),
+                        (f"op{oi}_enable", f"OP{oi} Enable"),
+                    ]),
+                    meta={"section": "Scale", "op": oi - 1, "bank": 1},
+                )
+            )
 
         lfo_subs = [
             TouchSubpage(
@@ -470,6 +498,12 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         if sec.title == "Algo":
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_algo_body(x0, y0 + sub_h + gap, x1, y1, accent)
+        elif sec.title == "Osc":
+            self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Osc", ("Tune", "Mode"))
+            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+        elif sec.title == "Scale":
+            self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Scale", ("Depth", "Curve"))
+            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
         elif sec.title == "Filter" and self.active_subpage_idx == 0:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_filter_body(x0, y0 + sub_h + gap, x1, y1, accent)
@@ -480,9 +514,27 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             self._draw_env_body(x0, y0, x1, y1, accent)
         else:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
-            self.draw_fallback_page(
-                x0, y0 + sub_h + gap, x1, y1, page_title=self.active_page_title
+            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+
+    def _draw_op_pair_bar(self, x0, y0, x1, y1, accent, prefix, mode_names):
+        """Compact 2-part subpage bar: OP1..OP6 on the left, 2 mode toggles on the right."""
+        gap = 6
+        oi = self.op_idx + 1
+        m0, m1 = mode_names
+        is_second = self.active_page_title.endswith(f" {m1}")
+        cur_mode = m1 if is_second else m0
+        mode_w = 132
+        op_w = (x1 - x0 - gap * 7 - mode_w) / 6.0
+        for i in range(6):
+            bx0 = x0 + i * (op_w + gap)
+            self.draw_pill(
+                bx0, y0, bx0 + op_w, y1, f"OP{i + 1}", i == self.op_idx, accent,
+                "subpage", f"{prefix}: OP{i + 1} {cur_mode}",
             )
+        rx0 = x1 - mode_w
+        hw = (mode_w - gap) * 0.5
+        self.draw_pill(rx0, y0, rx0 + hw, y1, m0, not is_second, accent, "subpage", f"{prefix}: OP{oi} {m0}")
+        self.draw_pill(rx0 + hw + gap, y0, x1, y1, m1, is_second, accent, "subpage", f"{prefix}: OP{oi} {m1}")
 
     def _draw_algo_body(self, x0, y0, x1, y1, accent):
         c = self.widget_canvas
@@ -633,7 +685,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 fill=fg if sel else (base_col if is_on else self.pal["dim"]),
                 font=self.fit_font(f"{lvl}", bw - 4, 8, bold=True),
             )
-            self.add_hitbox(bx0, by0, bx1, by1, "subpage", f"Osc: OP{op}")
+            self.add_hitbox(bx0, by0, bx1, by1, "subpage", f"Osc: OP{op} Tune")
 
     def _draw_lfo_mode_body(self, x0, y0, x1, y1, accent):
         """Visual LFO waveform icons + LFO Sync + Pitch Sens + Bipolar Transpose."""
@@ -723,9 +775,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             pts.extend([cur_x, gy1 - 10 - lv * (gy1 - gy0 - 20)])
         c.create_line(*pts, fill=accent, width=3)
 
-        self.draw_fallback_page(
-            x0, gy1 + gap, x1, y1, page_title=self.active_page_title
-        )
+        self.draw_control_grid(x0, gy1 + gap, x1, y1, accent=accent)
 
     def _draw_filter_body(self, x0, y0, x1, y1, accent):
         gap = 8
