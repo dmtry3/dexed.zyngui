@@ -26,23 +26,12 @@ from zyngui.zynthian_widget_touch import (
     TouchSubpage,
     ZynthianTouchWidget,
     format_zctrl_value,
+    mix_hex,
     set_zctrl_norm,
     zctrl_norm,
 )
 
 MULTI_INSTANCE = True
-
-TAB_ACCENTS = {
-    "Algo": "#4dabf7",
-    "Osc": "#cc5de8",
-    "Env": "#51cf66",
-    "Scale": "#ffd43b",
-    "LFO": "#38d9a9",
-    "Filter": "#ff922b",
-}
-
-COL_CARRIER = "#51cf66"
-COL_MOD = "#4dabf7"
 
 # 32 Authentic Yamaha DX7 Algorithms:
 # alg_num (1..32): (carriers_tuple, [(src, dst), ...], feedback_op)
@@ -389,12 +378,12 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         ]
 
         return [
-            TouchSection("Algo", TAB_ACCENTS["Algo"], algo_subs),
-            TouchSection("Osc", TAB_ACCENTS["Osc"], osc_subs),
-            TouchSection("Env", TAB_ACCENTS["Env"], env_subs),
-            TouchSection("Scale", TAB_ACCENTS["Scale"], scale_subs),
-            TouchSection("LFO", TAB_ACCENTS["LFO"], lfo_subs),
-            TouchSection("Filter", TAB_ACCENTS["Filter"], flt_subs),
+            TouchSection("Algo", "", algo_subs),
+            TouchSection("Osc", "", osc_subs),
+            TouchSection("Env", "", env_subs),
+            TouchSection("Scale", "", scale_subs),
+            TouchSection("LFO", "", lfo_subs),
+            TouchSection("Filter", "", flt_subs),
         ]
 
     def on_processor_changed(self, processor):
@@ -471,7 +460,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         pad = 6
         gap = 6
         hdr_h = self.header_height()
-        eco_col = "#51cf66" if self.eco_on else self.pal["border"]
+        eco_col = self.pal["signal"] if self.eco_on else self.pal["border"]
         self.draw_header_tabs(
             pad,
             pad,
@@ -517,24 +506,49 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
 
     def _draw_op_pair_bar(self, x0, y0, x1, y1, accent, prefix, mode_names):
-        """Compact 2-part subpage bar: OP1..OP6 on the left, 2 mode toggles on the right."""
-        gap = 6
+        """Compact 2-part recessed segmented bar: OP1..OP6 on the left, 2 mode toggles on the right."""
+        c = self.widget_canvas
+        gap = 4
         oi = self.op_idx + 1
         m0, m1 = mode_names
         is_second = self.active_page_title.endswith(f" {m1}")
         cur_mode = m1 if is_second else m0
-        mode_w = 132
-        op_w = (x1 - x0 - gap * 7 - mode_w) / 6.0
+        mode_w = 134
+        left_x1 = x1 - mode_w - 8
+
+        # Left recessed container: OP1..OP6
+        c.create_rectangle(x0, y0, left_x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        op_w = (left_x1 - x0 - 4 - gap * 5) / 6.0
         for i in range(6):
-            bx0 = x0 + i * (op_w + gap)
-            self.draw_pill(
-                bx0, y0, bx0 + op_w, y1, f"OP{i + 1}", i == self.op_idx, accent,
-                "subpage", f"{prefix}: OP{i + 1} {cur_mode}",
+            bx0 = x0 + 2 + i * (op_w + gap)
+            bx1 = bx0 + op_w
+            sel = i == self.op_idx
+            if sel:
+                c.create_rectangle(bx0, y0 + 2, bx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
+                c.create_rectangle(bx0 + 3, y1 - 4, bx1 - 3, y1 - 2, fill=accent, outline="")
+            c.create_text(
+                (bx0 + bx1) * 0.5, (y0 + y1) * 0.5, text=f"OP{i + 1}",
+                fill=self.pal["text"] if sel else self.pal["dim"],
+                font=self.fit_font(f"OP{i + 1}", op_w - 4, 11, bold=sel),
             )
+            self.add_hitbox(bx0, y0, bx1, y1, "subpage", f"{prefix}: OP{i + 1} {cur_mode}")
+
+        # Right recessed container: Mode 0 | Mode 1
         rx0 = x1 - mode_w
-        hw = (mode_w - gap) * 0.5
-        self.draw_pill(rx0, y0, rx0 + hw, y1, m0, not is_second, accent, "subpage", f"{prefix}: OP{oi} {m0}")
-        self.draw_pill(rx0 + hw + gap, y0, x1, y1, m1, is_second, accent, "subpage", f"{prefix}: OP{oi} {m1}")
+        c.create_rectangle(rx0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        hw = (mode_w - 4 - gap) * 0.5
+        for idx, (m_lbl, active_m) in enumerate(((m0, not is_second), (m1, is_second))):
+            mx0 = rx0 + 2 + idx * (hw + gap)
+            mx1 = mx0 + hw
+            if active_m:
+                c.create_rectangle(mx0, y0 + 2, mx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
+                c.create_rectangle(mx0 + 3, y1 - 4, mx1 - 3, y1 - 2, fill=accent, outline="")
+            c.create_text(
+                (mx0 + mx1) * 0.5, (y0 + y1) * 0.5, text=m_lbl,
+                fill=self.pal["text"] if active_m else self.pal["dim"],
+                font=self.fit_font(m_lbl, hw - 4, 11, bold=active_m),
+            )
+            self.add_hitbox(mx0, y0, mx1, y1, "subpage", f"{prefix}: OP{oi} {m_lbl}")
 
     def _draw_algo_body(self, x0, y0, x1, y1, accent):
         c = self.widget_canvas
@@ -582,7 +596,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 y1,
                 z_lvl,
                 label=f"OP{op}",
-                accent=COL_CARRIER if op in carriers else COL_MOD,
+                accent=self.pal["signal"] if op in carriers else self.pal["accent"],
                 enc_idx=enc_idx,
             )
 
@@ -608,8 +622,10 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             coords[op] = (cx, cy)
 
         # Output bus line + legend
+        col_car = self.pal["signal"]
+        col_mod = self.pal["accent"]
         bus_y = y1 - 10
-        c.create_line(x0 + 10, bus_y, x1 - 10, bus_y, fill=COL_CARRIER, width=2)
+        c.create_line(x0 + 10, bus_y, x1 - 10, bus_y, fill=col_car, width=2)
         c.create_text(
             x0 + 8,
             y0 + 10,
@@ -633,8 +649,8 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             active_c = op_on[op] and op_lvl[op] > 0
             c.create_line(
                 cx, cy + bh * 0.5, cx, bus_y,
-                fill=COL_CARRIER if active_c else self.pal["border"],
-                width=2.5 if active_c else 1.2,
+                fill=col_car if active_c else self.pal["border"],
+                width=2.2 if active_c else 1.1,
             )
 
         # Modulator -> Target arrows
@@ -644,8 +660,8 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             active_m = op_on[src] and op_lvl[src] > 0 and op_on[dst]
             c.create_line(
                 sx, sy + bh * 0.5, dx, dy - bh * 0.5,
-                fill="#74c0fc" if active_m else self.pal["border"],
-                width=2.2 if active_m else 1.2,
+                fill=col_mod if active_m else self.pal["border"],
+                width=2.0 if active_m else 1.1,
                 arrow=tkinter.LAST,
             )
 
@@ -654,17 +670,17 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             fx, fy = coords[fb_op]
             z_fb = self._get_zctrl("feedback")
             fb_active = (z_fb is not None and zctrl_norm(z_fb) > 0.01) and op_on[fb_op] and op_lvl[fb_op] > 0
-            fb_col = "#ff922b" if fb_active else self.pal["dim"]
+            fb_col = self.pal["amber"] if fb_active else self.pal["dim"]
             c.create_line(
                 fx + bw * 0.5, fy,
                 fx + bw * 0.5 + 9, fy,
                 fx + bw * 0.5 + 9, fy - bh * 0.5 - 7,
                 fx, fy - bh * 0.5 - 7,
                 fx, fy - bh * 0.5,
-                fill=fb_col, width=2.2 if fb_active else 1.1, arrow=tkinter.LAST,
+                fill=fb_col, width=2.0 if fb_active else 1.1, arrow=tkinter.LAST,
             )
 
-        # Operator boxes (tap jumps to Osc: OPx)
+        # Operator boxes (tap jumps to Osc: OPx Tune)
         for op in range(1, 7):
             cx, cy = coords[op]
             bx0, by0, bx1, by1 = cx - bw * 0.5, cy - bh * 0.5, cx + bw * 0.5, cy + bh * 0.5
@@ -672,17 +688,17 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             is_on = op_on[op]
             sel = (op - 1 == self.op_idx)
             lvl = op_lvl[op]
-            base_col = COL_CARRIER if is_c else COL_MOD
-            fill = base_col if sel else (("#183324" if is_c else "#192638") if (is_on and lvl > 0) else self.pal["bg"])
-            outline = "#ffffff" if sel else (base_col if is_on else self.pal["border"])
-            c.create_rectangle(bx0, by0, bx1, by1, fill=fill, outline=outline, width=2 if (sel or (is_on and lvl > 0)) else 1)
-            fg = "#0d0e12" if sel else (self.pal["text"] if is_on else self.pal["dim"])
+            base_col = col_car if is_c else col_mod
+            fill = self.pal["panel_hi"] if sel else (mix_hex(base_col, self.pal["track"], 0.82) if (is_on and lvl > 0) else self.pal["bg"])
+            outline = base_col if (sel or is_on) else self.pal["border"]
+            c.create_rectangle(bx0, by0, bx1, by1, fill=fill, outline=outline, width=2 if sel else 1)
+            fg = self.pal["text"] if is_on else self.pal["dim"]
             role = "C" if is_c else "M"
             c.create_text(cx, cy - bh * 0.18, text=f"{op}{role}", fill=fg, font=self.fit_font(f"{op}{role}", bw - 4, 9, bold=True))
             c.create_text(
                 cx, cy + bh * 0.24,
                 text=f"{lvl}" if is_on else "OFF",
-                fill=fg if sel else (base_col if is_on else self.pal["dim"]),
+                fill=base_col if is_on else self.pal["dim"],
                 font=self.fit_font(f"{lvl}", bw - 4, 8, bold=True),
             )
             self.add_hitbox(bx0, by0, bx1, by1, "subpage", f"Osc: OP{op} Tune")
@@ -731,49 +747,37 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         gap = 6
         sub_h = 34
         oi = self.op_idx + 1
-        cur_is_levels = self.active_page_title.endswith(" L")
-
-        op_w = (x1 - x0 - gap * 7 - 120) / 6.0
-        for i in range(6):
-            bx0 = x0 + i * (op_w + gap)
-            suffix = "L" if cur_is_levels else "R"
-            self.draw_pill(
-                bx0,
-                y0,
-                bx0 + op_w,
-                y0 + sub_h,
-                f"OP{i + 1}",
-                i == self.op_idx,
-                accent,
-                "subpage",
-                f"Env: OP{i + 1} {suffix}",
-            )
-        rx0 = x1 - 120
-        self.draw_pill(
-            rx0, y0, rx0 + 57, y0 + sub_h, "Rates", not cur_is_levels, accent,
-            "subpage", f"Env: OP{oi} R",
-        )
-        self.draw_pill(
-            rx0 + 63, y0, x1, y0 + sub_h, "Levels", cur_is_levels, accent,
-            "subpage", f"Env: OP{oi} L",
-        )
+        self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Env", ("R", "L"))
 
         gy0 = y0 + sub_h + gap
-        gy1 = gy0 + max(70.0, (y1 - gy0) * 0.42)
+        gy1 = gy0 + max(72.0, (y1 - gy0) * 0.42)
         c.create_rectangle(
             x0, gy0, x1, gy1, fill=self.pal["track"], outline=self.pal["border"], width=1
         )
+        for i in range(1, 4):
+            gy = gy0 + (gy1 - gy0) * i / 4.0
+            c.create_line(x0 + 1, gy, x1 - 1, gy, fill=self.pal["grid"], width=1)
         rates = [zctrl_norm(self._get_zctrl(f"op{oi}_eg_rate_{k}")) for k in (1, 2, 3, 4)]
         levels = [zctrl_norm(self._get_zctrl(f"op{oi}_eg_level_{k}")) for k in (1, 2, 3, 4)]
         spans = [max(0.08, 1.08 - r) for r in rates]
         tot = sum(spans)
-        pts = [x0 + 10, gy1 - 10 - levels[3] * (gy1 - gy0 - 20)]
-        cur_x = x0 + 10
-        inner_w = max(20.0, x1 - x0 - 20)
+        pad_x, pad_y = 12.0, 12.0
+        base_y = gy1 - pad_y
+        inner_h = max(16.0, (gy1 - gy0) - 2 * pad_y)
+        inner_w = max(20.0, (x1 - x0) - 2 * pad_x)
+        pts = [x0 + pad_x, base_y - levels[3] * inner_h]
+        cur_x = x0 + pad_x
+        nodes = []
         for sp, lv in zip(spans, levels):
             cur_x += inner_w * (sp / tot)
-            pts.extend([cur_x, gy1 - 10 - lv * (gy1 - gy0 - 20)])
-        c.create_line(*pts, fill=accent, width=3)
+            ny = base_y - lv * inner_h
+            pts.extend([cur_x, ny])
+            nodes.append((cur_x, ny))
+        poly = [x0 + pad_x, base_y] + pts + [cur_x, base_y]
+        c.create_polygon(*poly, fill=mix_hex(accent, self.pal["track"], 0.80), outline="")
+        c.create_line(*pts, fill=accent, width=2.5)
+        for nx, ny in nodes:
+            c.create_oval(nx - 4, ny - 4, nx + 4, ny + 4, fill=accent, outline=self.pal["text"], width=1)
 
         self.draw_control_grid(x0, gy1 + gap, x1, y1, accent=accent)
 
