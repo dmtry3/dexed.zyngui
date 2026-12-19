@@ -10,19 +10,23 @@
 """Dexed LV2 widget built on Zynthian's ZynthianTouchWidget base class.
 
 Features:
-- 6 custom sections with real subpages for all 6 DX7 operators
-- Zynthianic navigation (Short/Bold UP/DOWN, ALT+LEFT/RIGHT, no double-press)
-- Deduplicated remaining Dexed parameters rendered via automatic fallback screen
+- Authentic 32-algorithm DX7 FM topology diagram (carriers, modulators, feedback loop)
+- Universal visual controls from ZynthianTouchWidget (LFO wave icons, bipolar Transpose,
+  interactive SVF Filter response curve, DX7 4-stage Rate/Level envelope graph)
+- Zynthianic navigation (Short/Bold UP/DOWN, ALT+LEFT/RIGHT, Short SELECT + encoder 4)
+- Deduplicated remaining Dexed parameters in compact 4-control More fallback pages
 - Clean ctrl_screens_dict restoration when Custom GUI Widget is disabled
 """
 
 import re
+import tkinter
 
 from zyngui.zynthian_widget_touch import (
     TouchSection,
     TouchSubpage,
     ZynthianTouchWidget,
     format_zctrl_value,
+    set_zctrl_norm,
     zctrl_norm,
 )
 
@@ -37,21 +41,111 @@ TAB_ACCENTS = {
     "Filter": "#ff922b",
 }
 
-# Compact DX7 algorithm carrier masks (operators 1..6, 1-indexed)
-DX7_CARRIERS = {
-    1: (1, 3), 2: (1, 3), 3: (1, 4), 4: (1, 4),
-    5: (1, 3, 5), 6: (1, 3, 5), 7: (1, 3), 8: (1, 3),
-    9: (1, 3), 10: (1, 4), 11: (1, 4), 12: (1, 3),
-    13: (1, 3), 14: (1, 3), 15: (1, 3), 16: (1,),
-    17: (1,), 18: (1,), 19: (1, 4, 5), 20: (1, 2, 4),
-    21: (1, 2, 4, 5), 22: (1, 3, 4, 5), 23: (1, 2, 4, 5), 24: (1, 2, 3, 4, 5),
-    25: (1, 2, 3, 4, 5), 26: (1, 2, 4), 27: (1, 2, 4), 28: (1, 3, 6),
-    29: (1, 2, 3, 5), 30: (1, 2, 3, 6), 31: (1, 2, 3, 4, 5), 32: (1, 2, 3, 4, 5, 6),
+COL_CARRIER = "#51cf66"
+COL_MOD = "#4dabf7"
+
+# 32 Authentic Yamaha DX7 Algorithms:
+# alg_num (1..32): (carriers_tuple, [(src, dst), ...], feedback_op)
+DX7_ALGOS = {
+    1:  ((1, 3),             [(6, 5), (5, 4), (4, 3), (2, 1)],                 6),
+    2:  ((1, 3),             [(6, 5), (5, 4), (4, 3), (2, 1)],                 2),
+    3:  ((1, 4),             [(6, 5), (5, 4), (3, 2), (2, 1)],                 6),
+    4:  ((1, 4),             [(6, 5), (5, 4), (3, 2), (2, 1)],                 6),
+    5:  ((1, 3, 5),          [(6, 5), (4, 3), (2, 1)],                         6),
+    6:  ((1, 3, 5),          [(6, 5), (4, 3), (2, 1)],                         6),
+    7:  ((1, 3),             [(6, 5), (5, 3), (4, 3), (2, 1)],                 6),
+    8:  ((1, 3),             [(6, 5), (5, 3), (4, 3), (2, 1)],                 4),
+    9:  ((1, 3),             [(6, 5), (5, 3), (4, 3), (2, 1)],                 2),
+    10: ((1, 4),             [(6, 4), (5, 4), (3, 2), (2, 1)],                 3),
+    11: ((1, 4),             [(6, 4), (5, 4), (3, 2), (2, 1)],                 6),
+    12: ((1, 3),             [(6, 3), (5, 3), (4, 3), (2, 1)],                 2),
+    13: ((1, 3),             [(6, 3), (5, 3), (4, 3), (2, 1)],                 6),
+    14: ((1, 3),             [(6, 4), (5, 4), (4, 3), (2, 1)],                 6),
+    15: ((1, 3),             [(6, 4), (5, 4), (4, 3), (2, 1)],                 2),
+    16: ((1,),               [(6, 5), (5, 1), (4, 3), (3, 1), (2, 1)],         6),
+    17: ((1,),               [(6, 5), (5, 1), (4, 3), (3, 1), (2, 1)],         2),
+    18: ((1,),               [(6, 5), (5, 4), (4, 1), (3, 1), (2, 1)],         3),
+    19: ((1, 4, 5),          [(6, 5), (6, 4), (3, 2), (2, 1)],                 6),
+    20: ((1, 2, 4),          [(6, 4), (5, 4), (3, 2), (3, 1)],                 3),
+    21: ((1, 2, 4, 5),       [(6, 5), (6, 4), (3, 2), (3, 1)],                 3),
+    22: ((1, 3, 4, 5),       [(6, 5), (6, 4), (6, 3), (2, 1)],                 6),
+    23: ((1, 2, 4, 5),       [(6, 5), (6, 4), (3, 2)],                         6),
+    24: ((1, 2, 3, 4, 5),    [(6, 5), (6, 4), (6, 3)],                         6),
+    25: ((1, 2, 3, 4, 5),    [(6, 5), (6, 4)],                                 6),
+    26: ((1, 2, 4),          [(6, 4), (5, 4), (3, 2)],                         6),
+    27: ((1, 2, 4),          [(6, 4), (5, 4), (3, 2)],                         3),
+    28: ((1, 3, 6),          [(5, 4), (4, 3), (2, 1)],                         5),
+    29: ((1, 2, 3, 5),       [(6, 5), (4, 3)],                                 6),
+    30: ((1, 2, 3, 6),       [(5, 4), (4, 3)],                                 5),
+    31: ((1, 2, 3, 4, 5),    [(6, 5)],                                         6),
+    32: ((1, 2, 3, 4, 5, 6), [],                                               6),
 }
+
+LFO_WAVE_KINDS = ("tri", "saw_down", "saw_up", "square", "sine", "sh")
 
 
 def _norm_key(text):
     return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+
+
+def _fmt_svf_hz(zctrl):
+    hz = 20.0 * (1000.0 ** zctrl_norm(zctrl))
+    if hz >= 1000.0:
+        return f"{hz / 1000.0:.2f}k" if hz < 10000.0 else f"{hz / 1000.0:.1f}k"
+    return f"{int(round(hz))}Hz"
+
+
+def _fmt_transpose(zctrl):
+    st = int(round(zctrl_norm(zctrl) * 48)) - 24
+    return f"{st:+d} st" if st != 0 else "0 st"
+
+
+def _compute_algo_layout(alg_num):
+    """Compute clean (nx, row) positions for OP 1..6 in the given DX7 algorithm."""
+    carriers, mods, _ = DX7_ALGOS.get(alg_num, DX7_ALGOS[1])
+    depth = {op: 0 for op in carriers}
+    for _ in range(6):
+        for src, dst in mods:
+            if dst in depth:
+                depth[src] = max(depth.get(src, 0), depth[dst] + 1)
+    for op in range(1, 7):
+        depth.setdefault(op, 0)
+
+    rows = {}
+    for op in range(1, 7):
+        rows.setdefault(depth[op], []).append(op)
+    max_row = max(rows.keys()) if rows else 0
+
+    pos = {}
+    c_sorted = sorted(carriers)
+    n_c = max(1, len(c_sorted))
+    for i, op in enumerate(c_sorted):
+        pos[op] = ((i + 0.5) / n_c, 0)
+
+    for r in range(1, max_row + 1):
+        ops_r = sorted(rows.get(r, []))
+        desired = []
+        for op in ops_r:
+            tgts = [dst for src, dst in mods if src == op and dst in pos]
+            cx = sum(pos[t][0] for t in tgts) / len(tgts) if tgts else 0.5
+            desired.append((cx, op))
+        desired.sort()
+        min_dx = 1.0 / max(len(ops_r) + 0.4, 3.2)
+        xs = [d[0] for d in desired]
+        for k in range(1, len(xs)):
+            if xs[k] - xs[k - 1] < min_dx:
+                xs[k] = xs[k - 1] + min_dx
+        if xs:
+            if xs[-1] > 0.90:
+                shift = xs[-1] - 0.90
+                xs = [max(0.10, x - shift) for x in xs]
+            if xs[0] < 0.10:
+                shift = 0.10 - xs[0]
+                xs = [min(0.90, x + shift) for x in xs]
+        for x_val, (_, op) in zip(xs, desired):
+            pos[op] = (x_val, r)
+
+    return pos, max_row
 
 
 class zynthian_widget_dexed(ZynthianTouchWidget):
@@ -287,8 +381,21 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             self.op_idx = op
 
     # ------------------------------------------------------------------
-    # ECO CPU Tamer
+    # ECO CPU Tamer & Algorithm Step
     # ------------------------------------------------------------------
+
+    def _alg_num(self):
+        z = self._get_zctrl("algorithm_num")
+        if z is None:
+            return 1
+        return max(1, min(32, int(round(1 + zctrl_norm(z) * 31))))
+
+    def _step_algo(self, delta):
+        z = self._get_zctrl("algorithm_num")
+        if z is None:
+            return
+        nxt = ((self._alg_num() - 1 + delta) % 32)
+        set_zctrl_norm(z, nxt / 31.0)
 
     def _toggle_eco(self):
         z_v = self._get_zctrl("number_of_voices")
@@ -311,6 +418,9 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         if kind == "eco":
             self._toggle_eco()
             return True
+        if kind == "algo_step":
+            self._step_algo(payload)
+            return True
         return False
 
     # ------------------------------------------------------------------
@@ -318,7 +428,13 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
     # ------------------------------------------------------------------
 
     def state_snapshot(self):
-        return (super().state_snapshot(), self.op_idx, self.eco_on)
+        return (
+            super().state_snapshot(),
+            self.op_idx,
+            self.eco_on,
+            self._alg_num(),
+            round(zctrl_norm(self._get_zctrl("feedback")), 3),
+        )
 
     def draw_frame(self):
         w, h = self.width, self.height
@@ -357,6 +473,9 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         elif sec.title == "Filter" and self.active_subpage_idx == 0:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_filter_body(x0, y0 + sub_h + gap, x1, y1, accent)
+        elif sec.title == "LFO" and self.active_subpage_idx == 1:
+            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
+            self._draw_lfo_mode_body(x0, y0 + sub_h + gap, x1, y1, accent)
         elif sec.title == "Env":
             self._draw_env_body(x0, y0, x1, y1, accent)
         else:
@@ -368,44 +487,34 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
     def _draw_algo_body(self, x0, y0, x1, y1, accent):
         c = self.widget_canvas
         gap = 8
-        mid_x = x0 + (x1 - x0) * 0.44
+        mid_x = x0 + (x1 - x0) * 0.48
+        alg = self._alg_num()
+        carriers, _, _ = DX7_ALGOS.get(alg, DX7_ALGOS[1])
 
+        # Left panel: Algorithm stepper header + Authentic 32-Algorithm FM Diagram
+        nav_h = 32
+        btn_w = 38
+        self.draw_pill(x0, y0, x0 + btn_w, y0 + nav_h, "◀", False, accent, "algo_step", -1)
+        self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "algo_step", 1)
         c.create_rectangle(
-            x0, y0, mid_x, y1, fill=self.pal["panel"], outline=self.pal["border"], width=1
+            x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
+            fill=self.pal["panel"], outline=accent, width=1,
         )
-        z_alg = self._get_zctrl("algorithm_num")
-        alg_num = max(1, min(32, int(round(1 + zctrl_norm(z_alg) * 31)))) if z_alg else 1
-        carriers = DX7_CARRIERS.get(alg_num, (1,))
         c.create_text(
             (x0 + mid_x) * 0.5,
-            y0 + 16,
-            text=f"DX7 Algorithm {alg_num}",
+            y0 + nav_h * 0.5,
+            text=f"Algorithm {alg} / 32",
             fill=accent,
-            font=self.fit_font(f"DX7 Algorithm {alg_num}", mid_x - x0 - 12, 12, bold=True),
+            font=self.fit_font(f"Algorithm {alg} / 32", mid_x - x0 - 2 * btn_w - 16, 12, bold=True),
         )
-        bw = (mid_x - x0 - 24) / 3.0
-        bh = max(32.0, (y1 - y0 - 52) / 2.0)
-        for i in range(6):
-            op = i + 1
-            col = i % 3
-            row = i // 3
-            bx0 = x0 + 8 + col * (bw + 4)
-            by0 = y0 + 34 + row * (bh + 6)
-            is_car = op in carriers
-            z_lvl = self._get_zctrl(f"op{op}_operator_output_level")
-            lvl_txt = format_zctrl_value(z_lvl) if z_lvl else "--"
-            self.draw_pill(
-                bx0,
-                by0,
-                bx0 + bw,
-                by0 + bh,
-                f"OP{op} {'C' if is_car else 'M'}\n{lvl_txt}",
-                is_car,
-                accent,
-                "subpage",
-                f"Osc: OP{op}",
-            )
 
+        dy0 = y0 + nav_h + 6
+        c.create_rectangle(
+            x0, dy0, mid_x, y1, fill=self.pal["track"], outline=self.pal["border"], width=1
+        )
+        self._draw_algo_diagram(x0, dy0, mid_x, y1, alg)
+
+        # Right: 6 vertical operator level faders
         rx0 = mid_x + gap
         fw = (x1 - rx0 - gap * 5) / 6.0
         active_ctrls = self.get_active_zctrls()
@@ -421,9 +530,149 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 y1,
                 z_lvl,
                 label=f"OP{op}",
-                accent=accent if op in carriers else "#868e96",
+                accent=COL_CARRIER if op in carriers else COL_MOD,
                 enc_idx=enc_idx,
             )
+
+    def _draw_algo_diagram(self, x0, y0, x1, y1, alg):
+        """Authentic Yamaha DX7 FM topology diagram (carriers, modulators, feedback loop)."""
+        c = self.widget_canvas
+        carriers, mods, fb_op = DX7_ALGOS.get(alg, DX7_ALGOS[1])
+        pos, max_row = _compute_algo_layout(alg)
+
+        pad_x, pad_y = 16, 18
+        gw = max(20.0, (x1 - x0) - 2 * pad_x)
+        gh = max(20.0, (y1 - y0) - 2 * pad_y - 14)
+        bw = min(44.0, max(28.0, gw / 5.8))
+        bh = min(34.0, max(24.0, gh / max(max_row + 1.4, 2.5)))
+
+        coords = {}
+        for op, (nx, row) in pos.items():
+            cx = x0 + pad_x + nx * gw
+            if max_row == 0:
+                cy = (y0 + y1) * 0.5
+            else:
+                cy = (y1 - pad_y - 8 - bh * 0.5) - (row / max_row) * max(10.0, gh - bh)
+            coords[op] = (cx, cy)
+
+        # Output bus line + legend
+        bus_y = y1 - 10
+        c.create_line(x0 + 10, bus_y, x1 - 10, bus_y, fill=COL_CARRIER, width=2)
+        c.create_text(
+            x0 + 8,
+            y0 + 10,
+            text="C=Carrier   M=Mod",
+            anchor="w",
+            fill=self.pal["dim"],
+            font=self.fit_font("C=Carrier   M=Mod", x1 - x0 - 16, 9, bold=True),
+        )
+
+        op_on = {}
+        op_lvl = {}
+        for op in range(1, 7):
+            ze = self._get_zctrl(f"op{op}_enable")
+            op_on[op] = True if ze is None else (zctrl_norm(ze) >= 0.5)
+            zl = self._get_zctrl(f"op{op}_operator_output_level")
+            op_lvl[op] = int(round(zctrl_norm(zl) * 99)) if zl is not None else 99
+
+        # Carrier -> Output bus stems
+        for op in carriers:
+            cx, cy = coords[op]
+            active_c = op_on[op] and op_lvl[op] > 0
+            c.create_line(
+                cx, cy + bh * 0.5, cx, bus_y,
+                fill=COL_CARRIER if active_c else self.pal["border"],
+                width=2.5 if active_c else 1.2,
+            )
+
+        # Modulator -> Target arrows
+        for src, dst in mods:
+            sx, sy = coords[src]
+            dx, dy = coords[dst]
+            active_m = op_on[src] and op_lvl[src] > 0 and op_on[dst]
+            c.create_line(
+                sx, sy + bh * 0.5, dx, dy - bh * 0.5,
+                fill="#74c0fc" if active_m else self.pal["border"],
+                width=2.2 if active_m else 1.2,
+                arrow=tkinter.LAST,
+            )
+
+        # Feedback loop on fb_op
+        if fb_op in coords:
+            fx, fy = coords[fb_op]
+            z_fb = self._get_zctrl("feedback")
+            fb_active = (z_fb is not None and zctrl_norm(z_fb) > 0.01) and op_on[fb_op] and op_lvl[fb_op] > 0
+            fb_col = "#ff922b" if fb_active else self.pal["dim"]
+            c.create_line(
+                fx + bw * 0.5, fy,
+                fx + bw * 0.5 + 9, fy,
+                fx + bw * 0.5 + 9, fy - bh * 0.5 - 7,
+                fx, fy - bh * 0.5 - 7,
+                fx, fy - bh * 0.5,
+                fill=fb_col, width=2.2 if fb_active else 1.1, arrow=tkinter.LAST,
+            )
+
+        # Operator boxes (tap jumps to Osc: OPx)
+        for op in range(1, 7):
+            cx, cy = coords[op]
+            bx0, by0, bx1, by1 = cx - bw * 0.5, cy - bh * 0.5, cx + bw * 0.5, cy + bh * 0.5
+            is_c = op in carriers
+            is_on = op_on[op]
+            sel = (op - 1 == self.op_idx)
+            lvl = op_lvl[op]
+            base_col = COL_CARRIER if is_c else COL_MOD
+            fill = base_col if sel else (("#183324" if is_c else "#192638") if (is_on and lvl > 0) else self.pal["bg"])
+            outline = "#ffffff" if sel else (base_col if is_on else self.pal["border"])
+            c.create_rectangle(bx0, by0, bx1, by1, fill=fill, outline=outline, width=2 if (sel or (is_on and lvl > 0)) else 1)
+            fg = "#0d0e12" if sel else (self.pal["text"] if is_on else self.pal["dim"])
+            role = "C" if is_c else "M"
+            c.create_text(cx, cy - bh * 0.18, text=f"{op}{role}", fill=fg, font=self.fit_font(f"{op}{role}", bw - 4, 9, bold=True))
+            c.create_text(
+                cx, cy + bh * 0.24,
+                text=f"{lvl}" if is_on else "OFF",
+                fill=fg if sel else (base_col if is_on else self.pal["dim"]),
+                font=self.fit_font(f"{lvl}", bw - 4, 8, bold=True),
+            )
+            self.add_hitbox(bx0, by0, bx1, by1, "subpage", f"Osc: OP{op}")
+
+    def _draw_lfo_mode_body(self, x0, y0, x1, y1, accent):
+        """Visual LFO waveform icons + LFO Sync + Pitch Sens + Bipolar Transpose."""
+        gap = 8
+        top_h = max(84.0, (y1 - y0) * 0.44)
+        self.draw_wave_selector(
+            x0, y0, x1, y0 + top_h,
+            self._get_zctrl("lfo_waveform"),
+            label="LFO Waveform",
+            accent=accent,
+            enc_idx=0,
+            wave_kinds=LFO_WAVE_KINDS,
+        )
+        by0 = y0 + top_h + gap
+        bw = (x1 - x0 - gap) / 2.0
+        bh = (y1 - by0 - gap) / 2.0
+        self.draw_toggle(
+            x0, by0, x0 + bw, by0 + bh,
+            self._get_zctrl("lfo_sync"),
+            label="LFO Key Sync",
+            accent=accent,
+            enc_idx=1,
+        )
+        self.draw_slider(
+            x0 + bw + gap, by0, x1, by0 + bh,
+            self._get_zctrl("pitch_mod_sensitivity"),
+            label="Pitch Mod Sens",
+            accent=accent,
+            enc_idx=2,
+        )
+        self.draw_bipolar_slider(
+            x0, by0 + bh + gap, x1, y1,
+            self._get_zctrl("transpose"),
+            label="Transpose",
+            accent=accent,
+            enc_idx=3,
+            fmt=_fmt_transpose,
+            center=0.5,
+        )
 
     def _draw_env_body(self, x0, y0, x1, y1, accent):
         c = self.widget_canvas
@@ -480,12 +729,16 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
 
     def _draw_filter_body(self, x0, y0, x1, y1, accent):
         gap = 8
-        mid_x = x0 + (x1 - x0) * 0.52
+        mid_x = x0 + (x1 - x0) * 0.56
         z_cut = self._get_zctrl("cutoff")
         z_res = self._get_zctrl("resonance")
-        self.draw_xy_pad(
+        self.draw_filter_curve(
             x0, y0, mid_x, y1, z_cut, z_res,
-            label_x="Cutoff", label_y="Resonance", accent=accent,
+            mode="lp",
+            label_cut="Cutoff",
+            label_res="Res",
+            accent=accent,
+            fmt_cut=_fmt_svf_hz,
         )
         rx0 = mid_x + gap
         rh = (y1 - y0 - gap) / 2.0

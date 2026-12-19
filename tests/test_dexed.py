@@ -131,6 +131,23 @@ class DexedWidgetTests(unittest.TestCase):
         w._on_press(ev_eco)
         self.assertEqual(proc.controllers_dict["number_of_voices"].value, 16)
 
+    def test_algo_stepper_and_lfo_wave_icons(self):
+        proc, _, w = self._make()
+        # Algo stepper ▶ advances algorithm 1 -> 2
+        nxt_hb = [hb for hb in w.hitboxes if hb[4] == "algo_step" and hb[5] == 1][0]
+        w._on_press(types.SimpleNamespace(x=(nxt_hb[0] + nxt_hb[2]) * 0.5, y=(nxt_hb[1] + nxt_hb[3]) * 0.5))
+        self.assertEqual(w._alg_num(), 2)
+
+        # LFO: Mode renders 6 waveform icon buttons + bipolar Transpose
+        w.select_page("LFO: Mode")
+        w.redraw()
+        wave_hbs = [hb for hb in w.hitboxes if hb[4] == "enum_set" and hb[5]["zctrl"].symbol == "lfo_waveform"]
+        self.assertEqual(len(wave_hbs), 6)
+        # Tap 4th wave (Square, index 3)
+        hb3 = wave_hbs[3]
+        w._on_press(types.SimpleNamespace(x=(hb3[0] + hb3[2]) * 0.5, y=(hb3[1] + hb3[3]) * 0.5))
+        self.assertEqual(proc.controllers_dict["lfo_waveform"].value, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
