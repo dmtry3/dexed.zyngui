@@ -33,6 +33,11 @@ from zyngui.zynthian_widget_touch import (
 
 MULTI_INSTANCE = True
 
+# Signature Yamaha DX7 / Dexed Hardware Palette Accents
+DX7_TEAL = "#2ecc9a"       # Iconic DX7 emerald-teal (carriers, primary accent)
+DX7_MOD = "#5aa8f5"        # Cool steel-blue (modulators in FM topology)
+DX7_AMBER = "#e8a838"      # Warm DX7 gold/amber (feedback loop, highlights)
+
 # 32 Authentic Yamaha DX7 Algorithms:
 # alg_num (1..32): (carriers_tuple, [(src, dst), ...], feedback_op)
 DX7_ALGOS = {
@@ -140,6 +145,9 @@ def _compute_algo_layout(alg_num):
 class zynthian_widget_dexed(ZynthianTouchWidget):
     """Dexed FM Synth widget built on ZynthianTouchWidget."""
 
+    def _enc_color(self, accent=None):
+        return DX7_TEAL
+
     def __init__(self, parent):
         super().__init__(parent)
         self._ctrl_by_sym = {}
@@ -147,6 +155,36 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         self.op_idx = 0
         self.eco_on = False
         self._eco_backup = {}
+        self._apply_dexed_palette()
+
+    def _apply_dexed_palette(self):
+        """Authentic Yamaha DX7 / Dexed dark graphite + emerald-teal LCD hardware palette."""
+        self.pal = {
+            "bg": "#15181c",
+            "panel": "#21262d",
+            "panel_hi": "#2c333c",
+            "bevel": "#3b4452",
+            "lcd": "#0e1715",
+            "border": "#37404c",
+            "border_hi": "#556275",
+            "cap": "#39424f",
+            "cap_hi": "#93a3b8",
+            "grid": "#1a2825",
+            "track": "#12161b",
+            "accent": DX7_TEAL,
+            "signal": DX7_TEAL,
+            "mod": DX7_MOD,
+            "amber": DX7_AMBER,
+            "text": "#f0f4f8",
+            "text_sub": "#bac4d0",
+            "dim": "#7c8899",
+            "warn": DX7_AMBER,
+            "error": "#e86464",
+        }
+        try:
+            self.widget_canvas.configure(bg=self.pal["bg"])
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Controller Resolution & Declarative Section Map
@@ -473,6 +511,294 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         h = max(1, int(self.height))
         return max(40, min(48, int(h * 0.11)))
 
+    def _draw_dexed_card(self, x0, y0, x1, y1, active=False, accent=None, enc_idx=None):
+        """Hardware beveled DX7 panel with subtle top bevel and active-encoder highlight."""
+        c = self.widget_canvas
+        c.create_rectangle(
+            x0, y0, x1, y1,
+            fill=self.pal["panel"],
+            outline=self._card_outline(active, accent),
+            width=1,
+        )
+        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
+        if active:
+            self._draw_active_bar(x0, y0, y1, True, accent, enc_idx=enc_idx)
+
+    def _draw_dx7_cap(self, cx, cy, cap_w, cap_h, vertical=False):
+        """Classic Yamaha DX7 rectangular hardware slider cap with center notch."""
+        c = self.widget_canvas
+        x0, y0 = cx - cap_w * 0.5, cy - cap_h * 0.5
+        x1, y1 = cx + cap_w * 0.5, cy + cap_h * 0.5
+        c.create_rectangle(x0, y0, x1, y1, fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1)
+        if vertical:
+            c.create_line(x0 + 2, cy, x1 - 2, cy, fill=self.pal["text"], width=2)
+        else:
+            c.create_line(cx, y0 + 2, cx, y1 - 2, fill=self.pal["text"], width=2)
+
+    def draw_slider(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        zctrl,
+        label=None,
+        accent=None,
+        enc_idx=None,
+        fmt=None,
+    ):
+        """DX7 beveled horizontal slider with recessed groove, scale ticks & data-entry cap."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        val_txt = format_zctrl_value(zctrl, fmt=fmt)
+        norm = zctrl_norm(zctrl)
+
+        self._draw_dexed_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
+        h = max(30.0, y1 - y0)
+        compact = h < 66.0
+        pad = 10 if compact else 12
+        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
+        if compact:
+            text_y = y0 + max(10.0, h * 0.28)
+            cy = y0 + h * 0.72
+            val_fsz, lbl_fsz = 11, 10
+            cap_w, cap_h = 10.0, max(13.0, min(16.0, h * 0.34))
+        else:
+            block_h = 24.0 + 18.0 + 8.0
+            top = y0 + max(8.0, (h - block_h) * 0.5)
+            text_y = top + 10.0
+            cy = min(y1 - 14.0, top + 36.0)
+            val_fsz = 13 if h >= 80 else 12
+            lbl_fsz = 11 if h >= 80 else 10
+            cap_w, cap_h = 12.0, 18.0
+
+        val_w = max(46.0, min(115.0, (x1 - x0) * 0.42))
+        lbl_w = max(24.0, (x1 - pad - val_w - 4.0) - lbl_x0)
+        c.create_text(
+            lbl_x0, text_y, text=lbl, fill=self.pal["text_sub"], anchor="w",
+            font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
+        )
+        c.create_text(
+            x1 - pad, text_y, text=val_txt, fill=self.pal["text"], anchor="e",
+            font=self.fit_font(val_txt, val_w, val_fsz, bold=True),
+        )
+
+        tx0 = x0 + pad
+        tx1 = x1 - pad
+        ty0, ty1 = cy - 2.0, cy + 2.0
+        for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+            gx = tx0 + (tx1 - tx0) * frac
+            c.create_line(gx, ty0 - 4, gx, ty0 - 1, fill=self.pal["border"], width=1)
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        fx1 = tx0 + (tx1 - tx0) * norm
+        if fx1 > tx0 + 2:
+            c.create_line(tx0 + 1, cy, fx1, cy, fill=accent, width=2)
+        dnorm = self._default_norm(zctrl)
+        if dnorm is not None:
+            dx = tx0 + (tx1 - tx0) * dnorm
+            c.create_line(dx, ty1 + 2, dx, ty1 + 5, fill=self.pal["dim"], width=1)
+        thumb_x = max(tx0 + cap_w * 0.5, min(tx1 - cap_w * 0.5, fx1))
+        self._draw_dx7_cap(thumb_x, cy, cap_w, cap_h, vertical=False)
+
+        self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
+
+    def draw_bipolar_slider(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        zctrl,
+        label=None,
+        accent=None,
+        enc_idx=None,
+        fmt=None,
+        center=0.5,
+    ):
+        """DX7 center-zero bipolar slider with recessed groove & data-entry cap."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        val_txt = format_zctrl_value(zctrl, fmt=fmt)
+        norm = zctrl_norm(zctrl)
+
+        self._draw_dexed_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
+        h = max(30.0, y1 - y0)
+        compact = h < 66.0
+        pad = 10 if compact else 12
+        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
+        if compact:
+            text_y = y0 + max(10.0, h * 0.28)
+            cy = y0 + h * 0.72
+            val_fsz, lbl_fsz = 11, 10
+            cap_w, cap_h = 10.0, max(13.0, min(16.0, h * 0.34))
+        else:
+            block_h = 24.0 + 18.0 + 8.0
+            top = y0 + max(8.0, (h - block_h) * 0.5)
+            text_y = top + 10.0
+            cy = min(y1 - 14.0, top + 36.0)
+            val_fsz = 13 if h >= 80 else 12
+            lbl_fsz = 11 if h >= 80 else 10
+            cap_w, cap_h = 12.0, 18.0
+
+        val_w = max(46.0, min(115.0, (x1 - x0) * 0.42))
+        lbl_w = max(24.0, (x1 - pad - val_w - 4.0) - lbl_x0)
+        c.create_text(
+            lbl_x0, text_y, text=lbl, fill=self.pal["text_sub"], anchor="w",
+            font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
+        )
+        c.create_text(
+            x1 - pad, text_y, text=val_txt, fill=self.pal["text"], anchor="e",
+            font=self.fit_font(val_txt, val_w, val_fsz, bold=True),
+        )
+
+        tx0 = x0 + pad
+        tx1 = x1 - pad
+        ty0, ty1 = cy - 2.0, cy + 2.0
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        cx = tx0 + (tx1 - tx0) * max(0.0, min(1.0, float(center)))
+        vx = tx0 + (tx1 - tx0) * norm
+        c.create_line(cx, ty0 - 5, cx, ty1 + 5, fill=self.pal["border_hi"], width=1)
+        if abs(vx - cx) > 2:
+            c.create_line(min(cx, vx), cy, max(cx, vx), cy, fill=accent, width=2)
+        thumb_x = max(tx0 + cap_w * 0.5, min(tx1 - cap_w * 0.5, vx))
+        self._draw_dx7_cap(thumb_x, cy, cap_w, cap_h, vertical=False)
+
+        self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
+
+    def draw_vfader(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        zctrl,
+        label=None,
+        accent=None,
+        enc_idx=None,
+        fmt=None,
+    ):
+        """DX7 vertical operator fader with scale ticks and metallic hardware cap."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        val_txt = format_zctrl_value(zctrl, fmt=fmt)
+        norm = zctrl_norm(zctrl)
+
+        active = enc_idx is not None
+        c.create_rectangle(
+            x0, y0, x1, y1,
+            fill=self.pal["panel"],
+            outline=self._card_outline(active, accent),
+            width=1,
+        )
+        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
+        if active:
+            c.create_rectangle(
+                x0 + 2, y0 + 1, x1 - 2, y0 + 3,
+                fill=mix_hex(self.pal["panel"], self._enc_color(accent), self.ENC_BAR_MIX),
+                outline="",
+            )
+
+        cx = (x0 + x1) * 0.5
+        inner_w = max(16.0, x1 - x0 - 6.0)
+        c.create_text(
+            cx, y0 + 14, text=lbl,
+            fill=accent if active else self.pal["text_sub"],
+            font=self.fit_font(lbl, inner_w, 10, bold=True),
+        )
+        ty0 = y0 + 28
+        ty1 = y1 - 28
+        slot_w = 4.0
+        tx0 = cx - slot_w * 0.5
+        tx1 = cx + slot_w * 0.5
+        for k in range(0, 9):
+            gy = ty1 - (ty1 - ty0) * (k / 8.0)
+            tlen = 4 if k in (0, 4, 8) else 2
+            tcol = self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"]
+            c.create_line(tx0 - tlen - 3, gy, tx0 - 3, gy, fill=tcol, width=1)
+            c.create_line(tx1 + 3, gy, tx1 + tlen + 3, gy, fill=tcol, width=1)
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        fy0 = ty1 - (ty1 - ty0) * norm
+        if ty1 > fy0 + 2:
+            c.create_line(cx, fy0, cx, ty1 - 1, fill=accent, width=2)
+        cap_w = max(14.0, min(22.0, (x1 - x0) * 0.56))
+        cap_y = max(ty0 + 6, min(ty1 - 6, fy0))
+        self._draw_dx7_cap(cx, cap_y, cap_w, 11.0, vertical=True)
+        c.create_text(
+            cx, y1 - 13, text=val_txt,
+            fill=self.pal["text"] if active else self.pal["text_sub"],
+            font=self.fit_font(val_txt, inner_w, 10, bold=active),
+        )
+        self.add_hitbox(x0, y0, x1, y1, "vfader", {"zctrl": zctrl, "y0": ty0, "y1": ty1})
+
+    def draw_toggle(self, x0, y0, x1, y1, zctrl, label=None, accent=None, enc_idx=None):
+        """DX7 hardware LED toggle card without dark OFF fill."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        is_on = zctrl_norm(zctrl) >= 0.5
+        val_txt = (format_zctrl_value(zctrl) or ("ON" if is_on else "OFF")).upper()
+        self._draw_dexed_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
+
+        pad = 12
+        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
+        cy = (y0 + y1) * 0.5
+        pill_w = min(74.0, (x1 - x0) * 0.34)
+        pill_h = min(32.0, (y1 - y0) * 0.54)
+        px0 = x1 - pad - pill_w
+        px1 = x1 - pad
+        py0 = cy - pill_h * 0.5
+        py1 = cy + pill_h * 0.5
+        c.create_rectangle(
+            px0, py0, px1, py1,
+            fill=mix_hex(accent, self.pal["panel"], 0.74) if is_on else self.pal["panel"],
+            outline=accent if is_on else self.pal["border"],
+            width=1,
+        )
+        if is_on:
+            c.create_rectangle(px0 + 3, py1 - 3, px1 - 3, py1, fill=accent, outline="")
+        c.create_text(
+            (px0 + px1) * 0.5, cy,
+            text=val_txt,
+            fill=self.pal["text"] if is_on else self.pal["dim"],
+            font=self.fit_font(val_txt, pill_w - 8, 11, bold=True),
+        )
+        c.create_text(
+            lbl_x0, cy, text=lbl,
+            fill=self.pal["text"] if is_on else self.pal["text_sub"],
+            anchor="w",
+            font=self.fit_font(lbl, max(24, px0 - (lbl_x0 + 6)), 11, bold=True),
+        )
+        self.add_hitbox(x0, y0, x1, y1, "toggle", {"zctrl": zctrl})
+
+    def _draw_eco_toggle(self, x0, y0, x1, y1):
+        """Hardware LED ECO toggle button in the top-right header."""
+        c = self.widget_canvas
+        fill = self.pal["panel_hi"] if self.eco_on else self.pal["panel"]
+        outline = DX7_TEAL if self.eco_on else self.pal["border"]
+        c.create_rectangle(x0, y0, x1, y1, fill=fill, outline=outline, width=1)
+        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
+        if self.eco_on:
+            c.create_rectangle(x0 + 3, y1 - 3, x1 - 3, y1, fill=DX7_TEAL, outline="")
+        cy = (y0 + y1) * 0.5
+        cx = (x0 + x1) * 0.5
+        led_r = 3.2
+        led_x = x0 + 11.0
+        c.create_oval(
+            led_x - led_r, cy - led_r, led_x + led_r, cy + led_r,
+            fill=DX7_TEAL if self.eco_on else "",
+            outline=DX7_TEAL if self.eco_on else self.pal["dim"],
+            width=1.2,
+        )
+        c.create_text(
+            cx + 5.0, cy, text="ECO",
+            fill=self.pal["text"] if self.eco_on else self.pal["dim"],
+            font=self.fit_font("ECO", max(20, x1 - x0 - 18), 11, bold=self.eco_on),
+        )
+        self.add_hitbox(x0, y0, x1, y1, "eco", None)
+
     def draw_frame(self):
         w, h = self.width, self.height
         if w < 80 or h < 60:
@@ -480,15 +806,15 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         pad = 6
         gap = 6
         hdr_h = self.header_height()
-        eco_col = self.pal["signal"] if self.eco_on else self.pal["border"]
+        eco_w = 58
         self.draw_header_tabs(
             pad,
             pad,
-            w - pad,
+            w - pad - eco_w - gap,
             pad + hdr_h,
-            right_slot=(56, "ECO", self.eco_on, eco_col, "eco", None),
             gap=gap,
         )
+        self._draw_eco_toggle(w - pad - eco_w, pad, w - pad, pad + hdr_h)
         body_y0 = pad + hdr_h + gap
         if self.is_fallback_page:
             self.draw_fallback_page(pad, body_y0, w - pad, h - pad)
@@ -565,12 +891,14 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
 
         # Left panel: Algorithm stepper header + Authentic 32-Algorithm FM Diagram
         nav_h = 38
-        btn_w = 44
+        btn_w = 42
+        main_act = self.active_page_title == "Algo: Main"
         self.draw_pill(x0, y0, x0 + btn_w, y0 + nav_h, "◀", False, accent, "algo_step", -1)
         self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "algo_step", 1)
-        c.create_rectangle(
+        self.draw_rounded_rect(
             x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
-            fill=self.pal["panel"], outline=accent, width=1,
+            radius=9.0, fill=self.pal["panel"],
+            outline=self._card_outline(main_act, accent), width=1,
         )
         alg_txt = f"Algorithm {alg} / 32 ▾"
         c.create_text(
@@ -584,7 +912,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
 
         dy0 = y0 + nav_h + 6
         c.create_rectangle(
-            x0, dy0, mid_x, y1, fill=self.pal["track"], outline=self.pal["border"], width=1
+            x0, dy0, mid_x, y1, fill=self.pal["lcd"], outline=self.pal["border"], width=1
         )
         self._draw_algo_diagram(x0, dy0, mid_x, y1, alg)
 
@@ -604,21 +932,26 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 y1,
                 z_lvl,
                 label=f"OP{op}",
-                accent=self.pal["signal"] if op in carriers else self.pal["accent"],
+                accent=self.pal["signal"] if op in carriers else self.pal["mod"],
                 enc_idx=enc_idx,
             )
 
     def _draw_algo_diagram(self, x0, y0, x1, y1, alg):
-        """Authentic Yamaha DX7 FM topology diagram (carriers, modulators, feedback loop)."""
+        """Authentic Yamaha DX7 FM topology diagram inside emerald-tinted LCD display."""
         c = self.widget_canvas
         carriers, mods, fb_op = DX7_ALGOS.get(alg, DX7_ALGOS[1])
         pos, max_row = _compute_algo_layout(alg)
 
-        pad_x, pad_y = 16, 18
+        # Subtle DX7 LCD background grid
+        for i in range(1, 4):
+            gy = y0 + (y1 - y0) * i / 4.0
+            c.create_line(x0 + 1, gy, x1 - 1, gy, fill=self.pal["grid"], width=1)
+
+        pad_x, pad_y = 16, 20
         gw = max(20.0, (x1 - x0) - 2 * pad_x)
         gh = max(20.0, (y1 - y0) - 2 * pad_y - 14)
-        bw = min(44.0, max(28.0, gw / 5.8))
-        bh = min(34.0, max(24.0, gh / max(max_row + 1.4, 2.5)))
+        bw = min(46.0, max(28.0, gw / 5.6))
+        bh = min(36.0, max(26.0, gh / max(max_row + 1.4, 2.5)))
 
         coords = {}
         for op, (nx, row) in pos.items():
@@ -629,18 +962,22 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 cy = (y1 - pad_y - 8 - bh * 0.5) - (row / max_row) * max(10.0, gh - bh)
             coords[op] = (cx, cy)
 
-        # Output bus line + legend
+        # Output bus line + color-coded legend
         col_car = self.pal["signal"]
-        col_mod = self.pal["accent"]
+        col_mod = self.pal["mod"]
         bus_y = y1 - 10
         c.create_line(x0 + 10, bus_y, x1 - 10, bus_y, fill=col_car, width=2)
         c.create_text(
-            x0 + 8,
-            y0 + 10,
-            text="C=Carrier   M=Mod",
-            anchor="w",
-            fill=self.pal["dim"],
-            font=self.fit_font("C=Carrier   M=Mod", x1 - x0 - 16, 9, bold=True),
+            x0 + 10, y0 + 10, text="● Carrier", anchor="w",
+            fill=col_car, font=self.fit_font("● Carrier", 76, 9, bold=True),
+        )
+        c.create_text(
+            x0 + 82, y0 + 10, text="● Mod", anchor="w",
+            fill=col_mod, font=self.fit_font("● Mod", 56, 9, bold=True),
+        )
+        c.create_text(
+            x1 - 10, y0 + 10, text="FB", anchor="e",
+            fill=self.pal["amber"], font=self.fit_font("FB", 30, 9, bold=True),
         )
 
         op_on = {}
@@ -688,7 +1025,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 fill=fb_col, width=2.0 if fb_active else 1.1, arrow=tkinter.LAST,
             )
 
-        # Operator boxes (tap jumps to Osc: OPx Tune)
+        # Operator boxes with mini level bar (tap jumps to Osc: OPx Tune)
         for op in range(1, 7):
             cx, cy = coords[op]
             bx0, by0, bx1, by1 = cx - bw * 0.5, cy - bh * 0.5, cx + bw * 0.5, cy + bh * 0.5
@@ -697,14 +1034,17 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             sel = (op - 1 == self.op_idx)
             lvl = op_lvl[op]
             base_col = col_car if is_c else col_mod
-            fill = self.pal["panel_hi"] if sel else (mix_hex(base_col, self.pal["track"], 0.82) if (is_on and lvl > 0) else self.pal["bg"])
+            fill = self.pal["panel_hi"] if sel else (mix_hex(base_col, self.pal["lcd"], 0.84) if (is_on and lvl > 0) else self.pal["bg"])
             outline = base_col if (sel or is_on) else self.pal["border"]
             c.create_rectangle(bx0, by0, bx1, by1, fill=fill, outline=outline, width=2 if sel else 1)
+            if is_on and lvl > 0:
+                bar_w = (bx1 - bx0 - 4) * (lvl / 99.0)
+                c.create_rectangle(bx0 + 2, by1 - 3, bx0 + 2 + bar_w, by1 - 1, fill=base_col, outline="")
             fg = self.pal["text"] if is_on else self.pal["dim"]
             role = "C" if is_c else "M"
-            c.create_text(cx, cy - bh * 0.18, text=f"{op}{role}", fill=fg, font=self.fit_font(f"{op}{role}", bw - 4, 9, bold=True))
+            c.create_text(cx, cy - bh * 0.20, text=f"{op}{role}", fill=fg, font=self.fit_font(f"{op}{role}", bw - 4, 9, bold=True))
             c.create_text(
-                cx, cy + bh * 0.24,
+                cx, cy + bh * 0.16,
                 text=f"{lvl}" if is_on else "OFF",
                 fill=base_col if is_on else self.pal["dim"],
                 font=self.fit_font(f"{lvl}", bw - 4, 8, bold=True),
@@ -758,9 +1098,9 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         self._draw_op_bar(x0, y0, x1, y0 + sub_h, accent, "Env", "R")
 
         gy0 = y0 + sub_h + gap
-        gy1 = gy0 + max(58.0, (y1 - gy0) * 0.30)
+        gy1 = gy0 + max(64.0, (y1 - gy0) * 0.30)
         c.create_rectangle(
-            x0, gy0, x1, gy1, fill=self.pal["track"], outline=self.pal["border"], width=1
+            x0, gy0, x1, gy1, fill=self.pal["lcd"], outline=self.pal["border"], width=1
         )
         for i in range(1, 4):
             gy = gy0 + (gy1 - gy0) * i / 4.0
@@ -769,7 +1109,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         levels = [zctrl_norm(self._get_zctrl(f"op{oi}_eg_level_{k}")) for k in (1, 2, 3, 4)]
         spans = [max(0.08, 1.08 - r) for r in rates]
         tot = sum(spans)
-        pad_x, pad_y = 12.0, 12.0
+        pad_x, pad_y = 14.0, 14.0
         base_y = gy1 - pad_y
         inner_h = max(16.0, (gy1 - gy0) - 2 * pad_y)
         inner_w = max(20.0, (x1 - x0) - 2 * pad_x)
@@ -782,10 +1122,16 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             pts.extend([cur_x, ny])
             nodes.append((cur_x, ny))
         poly = [x0 + pad_x, base_y] + pts + [cur_x, base_y]
-        c.create_polygon(*poly, fill=mix_hex(accent, self.pal["track"], 0.80), outline="")
+        c.create_polygon(*poly, fill=mix_hex(accent, self.pal["lcd"], 0.80), outline="")
         c.create_line(*pts, fill=accent, width=2.5)
-        for nx, ny in nodes:
+        for idx, (nx, ny) in enumerate(nodes):
             c.create_oval(nx - 4, ny - 4, nx + 4, ny + 4, fill=accent, outline=self.pal["text"], width=1)
+            ly = ny + 12 if ny < gy0 + 18 else ny - 11
+            c.create_text(
+                nx, ly, text=f"L{idx + 1}",
+                fill=self.pal["text_sub"],
+                font=self.fit_font(f"L{idx + 1}", 22, 8, bold=True),
+            )
 
         subs = [self._subpage_by_title(sec, f"Env: OP{oi} R"), self._subpage_by_title(sec, f"Env: OP{oi} L")]
         self.draw_multi_quad_grid(x0, gy1 + gap, x1, y1, subs, accent=accent, cols=2)
@@ -802,6 +1148,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             label_res="Res",
             accent=accent,
             fmt_cut=_fmt_svf_hz,
+            active_enc=True,
         )
         rx0 = mid_x + gap
         rh = (y1 - y0 - gap) / 2.0
