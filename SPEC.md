@@ -13,17 +13,17 @@ Dexed exposes no LV2 output control ports for visualization. The widget visualiz
 
 ## Widget design
 
-- **Base class**: `zyngui.zynthian_widget_touch.ZynthianTouchWidget` (full-height, `MULTI_INSTANCE = True`).
-- **Palette**: Studio dark theme with recessed sub-bars, amber/cyan carrier/modulator accents, and shaded envelope/filter curves.
-- **Top-level sections** (6 custom + automatic `More` fallback):
-  - **Algo**: Authentic 32-algorithm DX7 FM topology diagram (carriers, modulators, feedback loop) + 6 vertical operator level faders.
-  - **Osc**: Per-operator tuning (Coarse, Fine, Detune, Osc Mode) for OP1–OP6.
-  - **Env**: 4-stage DX7 Rate/Level envelope curve and sliders for OP1–OP6.
-  - **Scale**: Keyboard level scaling (Break Point, Left/Right Depth & Curve) and rate scaling for OP1–OP6.
-  - **LFO**: LFO waveform icons, speed/delay/depth/sync, pitch modulation sensitivity, and 4-stage pitch envelope.
-  - **Filter**: Interactive SVF Cutoff/Resonance response curve, Master Out, Feedback, Transpose, Engine mode, and system controls.
-  - **More**: Automatically deduplicates all remaining Dexed parameters into compact 4-encoder fallback pages.
-- **Header toggle**: `ECO` caps polyphony to 8 voices on Raspberry Pi and restores the original voice count when toggled off.
+- **Base class**: `zyngui.zynthian_widget_touch.ZynthianTouchWidget` (full-height, `MULTI_INSTANCE = True`, `SLIDER_CAP_STYLE = "rect"`, `SHOW_ENCODER_BADGES = False`).
+- **Palette & controls**: Yamaha DX7 graphite-slate hardware palette (`#15181c` / `#21262d`) with emerald-teal accent (`#2ecc9a`), steel-blue modulators (`#5aa8f5`), amber feedback (`#e8a838`), and dark emerald LCD displays (`#0e1715`) for Algo and Env graphs. Inherits unified beveled cards, ticked grooves, rectangular metallic fader caps, LED toggles (no dark OFF backing), rectangular selectors, and subtle active-encoder rail/outline (`0.52` / `0.10`) directly from `ZynthianTouchWidget`.
+- **Top-level sections** (6 custom + automatic 8-control `More` fallback):
+  - **Algo**: Authentic 32-algorithm DX7 FM topology diagram in emerald LCD (carriers, modulators, feedback loop, mini operator level bars) + rectangular algorithm stepper + 6 vertical operator level faders.
+  - **Osc**: Dense 8-control Active-Quad per-operator screen (Tune + Mode) for OP1–OP6.
+  - **Env**: 4-stage DX7 Rate/Level LCD envelope curve (`L1`–`L4`) + 8-control Active-Quad sliders (Rates + Levels) for OP1–OP6.
+  - **Scale**: Dense 8-control Active-Quad keyboard level/rate scaling (Depth + Curve) for OP1–OP6.
+  - **LFO**: 3 tabs — `Main` (speed/delay/mod depths), `Mode` (crisp single-cycle LFO waveform tiles, Key Sync, Pitch Sens, bipolar Transpose), and 8-control Active-Quad `Pitch EG` (Pitch R1–R4 + L1–L4).
+  - **Filter**: Interactive SVF Cutoff/Resonance response curve (with active-encoder highlight), Master Out, Feedback, and System settings.
+  - **More**: Automatically deduplicates remaining Dexed parameters into **8-control Active-Quad tabbed screens** (`More 1–2 | More 3`); tapping any control in the second column binds the 4 physical encoders to that quad.
+- **Header toggle**: Hardware LED `ECO` button (`draw_led_pill`) caps polyphony to 8 voices on Raspberry Pi and restores the original voice count when toggled off.
 - **Navigation**:
   - `Short UP / DOWN`: steps through every subpage across sections without wrapping.
   - `Bold UP / DOWN` or `ALT + LEFT / RIGHT`: jumps between top-level sections.
