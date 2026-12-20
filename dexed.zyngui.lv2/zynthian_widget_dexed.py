@@ -558,9 +558,24 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         elif sec.title == "Filter" and self.active_subpage_idx == 0:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_filter_body(x0, y0 + sub_h + gap, x1, y1, accent)
-        elif sec.title == "LFO" and self.active_subpage_idx == 1:
-            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
-            self._draw_lfo_mode_body(x0, y0 + sub_h + gap, x1, y1, accent)
+        elif sec.title == "LFO":
+            is_main = self.active_subpage_idx == 0
+            is_mode = self.active_subpage_idx == 1
+            is_peg = self.active_subpage_idx >= 2
+            bar_items = [
+                ("Main", is_main, "LFO: Main"),
+                ("Mode", is_mode, "LFO: Mode"),
+                ("Pitch EG", is_peg, "LFO: Pitch R"),
+            ]
+            self.draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
+            by0 = y0 + sub_h + gap
+            if is_mode:
+                self._draw_lfo_mode_body(x0, by0, x1, y1, accent)
+            elif is_peg:
+                subs = [self._subpage_by_title(sec, "LFO: Pitch R"), self._subpage_by_title(sec, "LFO: Pitch L")]
+                self.draw_multi_quad_grid(x0, by0, x1, y1, subs, accent=accent, cols=2)
+            else:
+                self.draw_control_grid(x0, by0, x1, y1, accent=accent)
         elif sec.title == "Env":
             self._draw_env_body(x0, y0, x1, y1, accent, sec)
         else:
