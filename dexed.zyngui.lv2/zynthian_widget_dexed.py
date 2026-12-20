@@ -453,6 +453,14 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             round(zctrl_norm(self._get_zctrl("feedback")), 3),
         )
 
+    def header_height(self):
+        h = max(1, int(self.height))
+        return max(46, min(56, int(h * 0.135)))
+
+    def _subbar_height(self):
+        h = max(1, int(self.height))
+        return max(40, min(48, int(h * 0.11)))
+
     def draw_frame(self):
         w, h = self.width, self.height
         if w < 80 or h < 60:
@@ -466,7 +474,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             pad,
             w - pad,
             pad + hdr_h,
-            right_slot=(48, "ECO", self.eco_on, eco_col, "eco", None),
+            right_slot=(56, "ECO", self.eco_on, eco_col, "eco", None),
             gap=gap,
         )
         body_y0 = pad + hdr_h + gap
@@ -482,7 +490,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         sec = self._sections[self.active_section_idx]
         accent = sec.accent or self.pal["accent"]
         gap = 6
-        sub_h = 34
+        sub_h = self._subbar_height()
 
         if sec.title == "Algo":
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
@@ -513,8 +521,9 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         m0, m1 = mode_names
         is_second = self.active_page_title.endswith(f" {m1}")
         cur_mode = m1 if is_second else m0
-        mode_w = 134
+        mode_w = max(144, int((x1 - x0) * 0.25))
         left_x1 = x1 - mode_w - 8
+        fsz = max(11, min(14, int((y1 - y0) * 0.32)))
 
         # Left recessed container: OP1..OP6
         c.create_rectangle(x0, y0, left_x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
@@ -529,7 +538,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             c.create_text(
                 (bx0 + bx1) * 0.5, (y0 + y1) * 0.5, text=f"OP{i + 1}",
                 fill=self.pal["text"] if sel else self.pal["dim"],
-                font=self.fit_font(f"OP{i + 1}", op_w - 4, 11, bold=sel),
+                font=self.fit_font(f"OP{i + 1}", op_w - 4, fsz, bold=sel),
             )
             self.add_hitbox(bx0, y0, bx1, y1, "subpage", f"{prefix}: OP{i + 1} {cur_mode}")
 
@@ -546,7 +555,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             c.create_text(
                 (mx0 + mx1) * 0.5, (y0 + y1) * 0.5, text=m_lbl,
                 fill=self.pal["text"] if active_m else self.pal["dim"],
-                font=self.fit_font(m_lbl, hw - 4, 11, bold=active_m),
+                font=self.fit_font(m_lbl, hw - 4, fsz, bold=active_m),
             )
             self.add_hitbox(mx0, y0, mx1, y1, "subpage", f"{prefix}: OP{oi} {m_lbl}")
 
@@ -558,8 +567,8 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         carriers, _, _ = DX7_ALGOS.get(alg, DX7_ALGOS[1])
 
         # Left panel: Algorithm stepper header + Authentic 32-Algorithm FM Diagram
-        nav_h = 32
-        btn_w = 38
+        nav_h = 38
+        btn_w = 44
         self.draw_pill(x0, y0, x0 + btn_w, y0 + nav_h, "◀", False, accent, "algo_step", -1)
         self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "algo_step", 1)
         c.create_rectangle(
@@ -745,7 +754,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
     def _draw_env_body(self, x0, y0, x1, y1, accent):
         c = self.widget_canvas
         gap = 6
-        sub_h = 34
+        sub_h = self._subbar_height()
         oi = self.op_idx + 1
         self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Env", ("R", "L"))
 
