@@ -37,6 +37,6 @@ Dexed exposes no LV2 output control ports for visualization. The widget visualiz
 
 ## Open questions / release checklist
 
-- [ ] Capture fresh 800×480 screenshot on Zynthian (`zyn_device.sh shot` → `zyn_device.sh package . <png>`) into `package/Art/zui_control_widget_dexed.png`.
+- [x] Capture fresh 800×480 screenshot on Zynthian (`zyn_device.sh shot` → `zyn_device.sh package . <png>`) into `package/Art/zui_control_widget_dexed.png`.
 - [ ] Push repository to `https://github.com/dmtry3/dexed.zyngui` and tag `v0.1.0`.
 - [ ] Run `tools/package_pr.py v0.1.0 --dry-run` and submit PR to `zynthian/zynthian-packages` (`Widgets/Dexed UI`).
