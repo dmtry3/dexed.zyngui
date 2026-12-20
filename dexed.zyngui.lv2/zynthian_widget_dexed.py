@@ -508,11 +508,15 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_algo_body(x0, y0 + sub_h + gap, x1, y1, accent)
         elif sec.title == "Osc":
-            self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Osc", ("Tune", "Mode"))
-            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+            oi = self.op_idx + 1
+            self._draw_op_bar(x0, y0, x1, y0 + sub_h, accent, "Osc", "Tune")
+            subs = [self._subpage_by_title(sec, f"Osc: OP{oi} Tune"), self._subpage_by_title(sec, f"Osc: OP{oi} Mode")]
+            self.draw_multi_quad_grid(x0, y0 + sub_h + gap, x1, y1, subs, accent=accent, cols=2)
         elif sec.title == "Scale":
-            self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Scale", ("Depth", "Curve"))
-            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+            oi = self.op_idx + 1
+            self._draw_op_bar(x0, y0, x1, y0 + sub_h, accent, "Scale", "Depth")
+            subs = [self._subpage_by_title(sec, f"Scale: OP{oi} Depth"), self._subpage_by_title(sec, f"Scale: OP{oi} Curve")]
+            self.draw_multi_quad_grid(x0, y0 + sub_h + gap, x1, y1, subs, accent=accent, cols=2)
         elif sec.title == "Filter" and self.active_subpage_idx == 0:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_filter_body(x0, y0 + sub_h + gap, x1, y1, accent)
@@ -520,26 +524,24 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_lfo_mode_body(x0, y0 + sub_h + gap, x1, y1, accent)
         elif sec.title == "Env":
-            self._draw_env_body(x0, y0, x1, y1, accent)
+            self._draw_env_body(x0, y0, x1, y1, accent, sec)
         else:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
 
-    def _draw_op_pair_bar(self, x0, y0, x1, y1, accent, prefix, mode_names):
-        """Compact 2-part recessed segmented bar: OP1..OP6 on the left, 2 mode toggles on the right."""
+    def _subpage_by_title(self, sec, title):
+        for s in sec.subpages:
+            if s.title == title:
+                return s
+        return None
+
+    def _draw_op_bar(self, x0, y0, x1, y1, accent, prefix, default_mode):
+        """Full-width OP1..OP6 segmented bar (all 8 params of the chosen operator show below)."""
         c = self.widget_canvas
         gap = 4
-        oi = self.op_idx + 1
-        m0, m1 = mode_names
-        is_second = self.active_page_title.endswith(f" {m1}")
-        cur_mode = m1 if is_second else m0
-        mode_w = max(144, int((x1 - x0) * 0.25))
-        left_x1 = x1 - mode_w - 8
         fsz = max(11, min(14, int((y1 - y0) * 0.32)))
-
-        # Left recessed container: OP1..OP6
-        c.create_rectangle(x0, y0, left_x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
-        op_w = (left_x1 - x0 - 4 - gap * 5) / 6.0
+        c.create_rectangle(x0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        op_w = (x1 - x0 - 4 - gap * 5) / 6.0
         for i in range(6):
             bx0 = x0 + 2 + i * (op_w + gap)
             bx1 = bx0 + op_w
@@ -552,24 +554,7 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
                 fill=self.pal["text"] if sel else self.pal["dim"],
                 font=self.fit_font(f"OP{i + 1}", op_w - 4, fsz, bold=sel),
             )
-            self.add_hitbox(bx0, y0, bx1, y1, "subpage", f"{prefix}: OP{i + 1} {cur_mode}")
-
-        # Right recessed container: Mode 0 | Mode 1
-        rx0 = x1 - mode_w
-        c.create_rectangle(rx0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
-        hw = (mode_w - 4 - gap) * 0.5
-        for idx, (m_lbl, active_m) in enumerate(((m0, not is_second), (m1, is_second))):
-            mx0 = rx0 + 2 + idx * (hw + gap)
-            mx1 = mx0 + hw
-            if active_m:
-                c.create_rectangle(mx0, y0 + 2, mx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
-                c.create_rectangle(mx0 + 3, y1 - 4, mx1 - 3, y1 - 2, fill=accent, outline="")
-            c.create_text(
-                (mx0 + mx1) * 0.5, (y0 + y1) * 0.5, text=m_lbl,
-                fill=self.pal["text"] if active_m else self.pal["dim"],
-                font=self.fit_font(m_lbl, hw - 4, fsz, bold=active_m),
-            )
-            self.add_hitbox(mx0, y0, mx1, y1, "subpage", f"{prefix}: OP{oi} {m_lbl}")
+            self.add_hitbox(bx0, y0, bx1, y1, "subpage", f"{prefix}: OP{i + 1} {default_mode}")
 
     def _draw_algo_body(self, x0, y0, x1, y1, accent):
         c = self.widget_canvas
@@ -765,15 +750,15 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             center=0.5,
         )
 
-    def _draw_env_body(self, x0, y0, x1, y1, accent):
+    def _draw_env_body(self, x0, y0, x1, y1, accent, sec):
         c = self.widget_canvas
-        gap = 6
+        gap = 5
         sub_h = self._subbar_height()
         oi = self.op_idx + 1
-        self._draw_op_pair_bar(x0, y0, x1, y0 + sub_h, accent, "Env", ("R", "L"))
+        self._draw_op_bar(x0, y0, x1, y0 + sub_h, accent, "Env", "R")
 
         gy0 = y0 + sub_h + gap
-        gy1 = gy0 + max(72.0, (y1 - gy0) * 0.42)
+        gy1 = gy0 + max(58.0, (y1 - gy0) * 0.30)
         c.create_rectangle(
             x0, gy0, x1, gy1, fill=self.pal["track"], outline=self.pal["border"], width=1
         )
@@ -802,7 +787,8 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         for nx, ny in nodes:
             c.create_oval(nx - 4, ny - 4, nx + 4, ny + 4, fill=accent, outline=self.pal["text"], width=1)
 
-        self.draw_control_grid(x0, gy1 + gap, x1, y1, accent=accent)
+        subs = [self._subpage_by_title(sec, f"Env: OP{oi} R"), self._subpage_by_title(sec, f"Env: OP{oi} L")]
+        self.draw_multi_quad_grid(x0, gy1 + gap, x1, y1, subs, accent=accent, cols=2)
 
     def _draw_filter_body(self, x0, y0, x1, y1, accent):
         gap = 8

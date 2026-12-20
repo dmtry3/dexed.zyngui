@@ -3,7 +3,7 @@ icon: "Art/zui_control_widget_dexed.png"
 author: "dmtry3"
 license: "GPL-3.0-or-later"
 source_url: "https://github.com/dmtry3/dexed.zyngui.git"
-size: "48 KB"
+size: "44 KB"
 content: "zynthian-plugins/lv2-widgets/dexed.zyngui.lv2"
 description: |
   Touch workstation widget for the Dexed FM Synthesizer LV2 plugin on Zynthian Tomita.
