@@ -151,6 +151,19 @@ class DexedWidgetTests(unittest.TestCase):
         w._on_press(types.SimpleNamespace(x=(hb3[0] + hb3[2]) * 0.5, y=(hb3[1] + hb3[3]) * 0.5))
         self.assertEqual(proc.controllers_dict["lfo_waveform"].value, 3)
 
+    def test_algo_center_tap_opens_picker_and_selects(self):
+        _, _, w = self._make()
+        pick_hb = [hb for hb in w.hitboxes if hb[4] == "algo_pick"][0]
+        w._on_press(types.SimpleNamespace(x=(pick_hb[0] + pick_hb[2]) * 0.5, y=(pick_hb[1] + pick_hb[3]) * 0.5))
+        self.assertIsNotNone(w._picker)
+        # Go to page 2 and select Alg 22 (index 21)
+        nxt_pg = [hb for hb in w.hitboxes if hb[4] == "picker_page" and hb[5] == 1][0]
+        w._on_press(types.SimpleNamespace(x=(nxt_pg[0] + nxt_pg[2]) * 0.5, y=(nxt_pg[1] + nxt_pg[3]) * 0.5))
+        item21 = [hb for hb in w.hitboxes if hb[4] == "picker_item" and hb[5] == 21][0]
+        w._on_press(types.SimpleNamespace(x=(item21[0] + item21[2]) * 0.5, y=(item21[1] + item21[3]) * 0.5))
+        self.assertIsNone(w._picker)
+        self.assertEqual(w._alg_num(), 22)
+
 
 if __name__ == "__main__":
     unittest.main()

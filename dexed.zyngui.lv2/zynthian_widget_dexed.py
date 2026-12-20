@@ -407,12 +407,16 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             return 1
         return max(1, min(32, int(round(1 + zctrl_norm(z) * 31))))
 
-    def _step_algo(self, delta):
+    def _set_algo(self, idx):
         z = self._get_zctrl("algorithm_num")
         if z is None:
             return
-        nxt = ((self._alg_num() - 1 + delta) % 32)
-        set_zctrl_norm(z, nxt / 31.0)
+        idx = max(0, min(31, int(idx)))
+        set_zctrl_norm(z, idx / 31.0)
+
+    def _step_algo(self, delta):
+        nxt = (self._alg_num() - 1 + delta) % 32
+        self._set_algo(nxt)
 
     def _toggle_eco(self):
         z_v = self._get_zctrl("number_of_voices")
@@ -437,6 +441,14 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             return True
         if kind == "algo_step":
             self._step_algo(payload)
+            return True
+        if kind == "algo_pick":
+            self.open_picker(
+                "DX7 Algorithm",
+                [f"Alg {i}" for i in range(1, 33)],
+                self._alg_num() - 1,
+                self._set_algo,
+            )
             return True
         return False
 
@@ -575,13 +587,15 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
             x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
             fill=self.pal["panel"], outline=accent, width=1,
         )
+        alg_txt = f"Algorithm {alg} / 32 ▾"
         c.create_text(
             (x0 + mid_x) * 0.5,
             y0 + nav_h * 0.5,
-            text=f"Algorithm {alg} / 32",
+            text=alg_txt,
             fill=accent,
-            font=self.fit_font(f"Algorithm {alg} / 32", mid_x - x0 - 2 * btn_w - 16, 12, bold=True),
+            font=self.fit_font(alg_txt, mid_x - x0 - 2 * btn_w - 16, 12, bold=True),
         )
+        self.add_hitbox(x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h, "algo_pick", None)
 
         dy0 = y0 + nav_h + 6
         c.create_rectangle(
