@@ -583,9 +583,9 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
         btn_w = 44
         self.draw_pill(x0, y0, x0 + btn_w, y0 + nav_h, "◀", False, accent, "algo_step", -1)
         self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "algo_step", 1)
-        c.create_rectangle(
+        self.draw_rounded_rect(
             x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
-            fill=self.pal["panel"], outline=accent, width=1,
+            radius=9.0, fill=self.pal["panel"], outline=accent, width=1,
         )
         alg_txt = f"Algorithm {alg} / 32 ▾"
         c.create_text(
