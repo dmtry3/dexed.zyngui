@@ -430,6 +430,61 @@ class zynthian_widget_dexed(ZynthianTouchWidget):
     def build_sections(self):
         return self._build_sections()
 
+    # ------------------------------------------------------------------
+    # UP/DOWN navigation: short = subsection, bold = section (short_bold_cuias)
+    # ------------------------------------------------------------------
+
+    @property
+    def short_bold_cuias(self):
+        """UP/DOWN reach the widget on release as cuia_arrow_up/down(["S"]) / (["B"]); not while a picker is open"""
+        return ("arrow_up", "arrow_down") if self._picker is None else ()
+
+    def _nav_pos(self):
+        """(section, subpage) index of the page shown, or None when it's not one of ours (fallback page)"""
+        if self.is_fallback_page and self.active_page_title not in self._page_index_map:
+            return None
+        return self.active_section_idx, self.active_subpage_idx
+
+    def _nav_select(self, sec_idx, sub_idx):
+        sec = self._sections[sec_idx]
+        if not 0 <= sub_idx < len(sec.subpages):
+            return False
+        self.select_page(sec.subpages[sub_idx].title)
+        self._last_snapshot = None
+        self.redraw()
+        return True
+
+    def arrow(self, step, params):
+        """Short: next/previous subpage, carrying on into the adjacent section; stops at the ends (no wrap).
+        Bold: first subpage of the adjacent section (stops at the ends)."""
+        if not self._sections:
+            return False
+        pos = self._nav_pos()
+        if pos is None:
+            return False                    # not on one of our pages: the default page step
+        sec, sub = pos
+        if self._is_bold(params):
+            if 0 <= sec + step < len(self._sections):
+                return self._nav_select(sec + step, 0)
+            return True
+        if 0 <= sub + step < len(self._sections[sec].subpages):
+            return self._nav_select(sec, sub + step)
+        nsec = sec + step
+        if 0 <= nsec < len(self._sections):
+            last = len(self._sections[nsec].subpages) - 1
+            return self._nav_select(nsec, last if step < 0 else 0)
+        return True
+
+    def cuia_arrow_up(self, params=None):
+        return self.arrow(-1, params)
+
+    def cuia_arrow_down(self, params=None):
+        return self.arrow(1, params)
+
+    def switch(self, swi, t="S"):
+        """No push/bold handling of the physical switches: UP/DOWN arrive through short_bold_cuias"""
+        return False
+
     def on_page_selected(self, sec_idx, sub_idx, subpage):
         op = subpage.meta.get("op")
         if op is not None:
