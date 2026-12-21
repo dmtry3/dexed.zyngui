@@ -1,10 +1,12 @@
 @prefix ui:     <http://lv2plug.in/ns/extensions/ui#> .
 @prefix zyngui: <http://zynthian.org/ns/lv2/zyngui#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 
 <https://github.com/dcoredump/dexed.lv2> ui:ui <http://zynthian.org/plugins/zyngui/user/dexed#dexed> .
 
 <http://zynthian.org/plugins/zyngui/user/dexed#dexed>
 	a zyngui:widget ;
+	rdfs:label "dmtry3 dexed" ;
 	ui:binary <zynthian_widget_dexed.py> ;
 	zyngui:apiVersion 1 ;
 	zyngui:help <zynthian_widget_dexed.html> .
